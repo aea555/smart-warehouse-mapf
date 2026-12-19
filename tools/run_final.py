@@ -26,21 +26,18 @@ from functools import cache
 from pathlib import Path
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import load_config, seeds
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.policies import POLICIES, policy_options
 from warehouse_mapf.sim import Simulation
 from warehouse_mapf.warehouse import generate_warehouse, load_movingai
 
 ROOT = Path(__file__).resolve().parent.parent
-WARMUP, HORIZON = 200, 1000
+CONFIG = load_config(__file__)    # configs/run_final.yaml
+WARMUP, HORIZON = CONFIG["warmup"], CONFIG["horizon"]
 
 # düzen -> (robot sayıları, geliş hızları, seed'ler)
-LAYOUTS = {
-    "low":      ([10, 20, 30], [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2], range(30)),
-    "medium":   ([10, 20, 30], [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2], range(30)),
-    "high":     ([10, 20, 30], [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2], range(30)),
-    "movingai": ([50, 100], [0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.5], range(10)),
-}
+LAYOUTS = {name: (c["robots"], c["rates"], seeds(c["seeds"])) for name, c in CONFIG["layouts"].items()}
 
 
 @cache

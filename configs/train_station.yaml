@@ -1,0 +1,13 @@
+# tools/train_station.py, öğrenen masa seçicinin eğitimi ve kural tabanlı masa seçicinin ayarı.
+warmup: 200
+horizon: 1000
+robots: 30
+density: medium
+rates: [0.45, 0.6, 0.8]          # eğitim simülasyonları bu yükler arasında sırayla döner
+train_seeds: {start: 1000, count: 40}
+val_seeds: {start: 2000, count: 10}
+epsilon_start: 0.3               # eğitimin başında rastgele masa seçme oranı
+epsilon_end: 0.05                # eğitimin sonunda rastgele masa seçme oranı
+agent_seed: 1                    # rastgele masa seçiminin seed'i
+ridges: [0.1, 1.0, 10.0, 100.0]  # doğrulamada denenen ridge katsayıları
+alphas: [0, 2, 4, 6, 8, 12, 16]  # kural tabanlı seçicide doğrulamada denenen sıra katsayıları

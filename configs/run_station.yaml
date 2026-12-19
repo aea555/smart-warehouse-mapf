@@ -1,0 +1,9 @@
+# tools/run_station.py, masa seçicilerinin test değerlendirmesi.
+# Test seed'leri eğitimde ve doğrulamada kullanılmaz.
+warmup: 200
+horizon: 1000
+density: medium
+robots: [20, 30]
+rates: [0.45, 0.6, 0.8]
+test_seeds: {start: 0, count: 30}
+selectors: [random, nearest, rule, learned, learned-v1x]

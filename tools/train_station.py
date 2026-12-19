@@ -18,19 +18,22 @@ import sys
 from pathlib import Path
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import load_config, seeds
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.sim import Simulation
 from warehouse_mapf.stations import LearnedStation, QueueAwareStation
 from warehouse_mapf.warehouse import generate_warehouse
 
 ROOT = Path(__file__).resolve().parent.parent
-WARMUP, HORIZON = 200, 1000
-ROBOTS, DENSITY = 30, "medium"
-RATES = [0.45, 0.6, 0.8]
-TRAIN_SEEDS = range(1000, 1040)
-VAL_SEEDS = range(2000, 2010)
-RIDGES = [0.1, 1.0, 10.0, 100.0]
-ALPHAS = [0, 2, 4, 6, 8, 12, 16]
+CONFIG = load_config(__file__)    # configs/train_station.yaml
+WARMUP, HORIZON = CONFIG["warmup"], CONFIG["horizon"]
+ROBOTS, DENSITY = CONFIG["robots"], CONFIG["density"]
+RATES = CONFIG["rates"]
+TRAIN_SEEDS = seeds(CONFIG["train_seeds"])
+VAL_SEEDS = seeds(CONFIG["val_seeds"])
+EPS_START, EPS_END = CONFIG["epsilon_start"], CONFIG["epsilon_end"]
+RIDGES = CONFIG["ridges"]
+ALPHAS = CONFIG["alphas"]
 
 
 def simulate(seed: int, rate: float, station) -> float:
@@ -59,10 +62,10 @@ SUFFIX = "_v1x" if EXTENDED else ""
 def main() -> None:
     log = []
 
-    # 1) eğitim, ε 0,3'ten 0,05'e iner
-    agent = LearnedStation(epsilon=0.3, seed=1, extended=EXTENDED)
+    # 1) eğitim, ε doğrusal olarak EPS_START'tan EPS_END'e iner (0,3'ten 0,05'e)
+    agent = LearnedStation(epsilon=EPS_START, seed=CONFIG["agent_seed"], extended=EXTENDED)
     for k, seed in enumerate(TRAIN_SEEDS):
-        agent.epsilon = max(0.05, 0.3 * (1 - k / len(TRAIN_SEEDS)))
+        agent.epsilon = max(EPS_END, EPS_START * (1 - k / len(TRAIN_SEEDS)))
         rate = RATES[k % len(RATES)]
         m = simulate(seed, rate, agent)
         agent.fit()

@@ -16,17 +16,19 @@ from dataclasses import asdict
 from pathlib import Path
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import load_config, seeds
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.sim import Simulation
 from warehouse_mapf.warehouse import generate_warehouse
 
-WARMUP = 200
-HORIZON = 1000
-SEEDS = range(10)
-DENSITY = "medium"
-ROBOTS = 30
-RATES = [0.45, 0.8]          # yüksek yük ve kapasitenin üstünde bir yük
-WINDOWS = [4, 8, 16, 32]
+CONFIG = load_config(__file__)    # configs/run_sensitivity.yaml
+WARMUP = CONFIG["warmup"]
+HORIZON = CONFIG["horizon"]
+SEEDS = seeds(CONFIG["seeds"])
+DENSITY = CONFIG["density"]
+ROBOTS = CONFIG["robots"]
+RATES = CONFIG["rates"]
+WINDOWS = CONFIG["windows"]
 
 OUT = Path(__file__).resolve().parent.parent / "results" / "sensitivity.csv"
 

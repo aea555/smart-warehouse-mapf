@@ -15,27 +15,27 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import load_config, row_cells, seeds
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.policies import policy_options
 from warehouse_mapf.sim import Event, Simulation
 from warehouse_mapf.warehouse import generate_warehouse
 
-WARMUP, HORIZON = 200, 1000
-EVENT_START, EVENT_LEN = 500, 300
-SEEDS = range(30)
-ROBOTS = 30
-DENSITY = "medium"
-RATES = [0.45, 0.6]
-BIN = 50
+CONFIG = load_config(__file__)    # configs/run_rq2.yaml
+WARMUP, HORIZON = CONFIG["warmup"], CONFIG["horizon"]
+EVENT_START, EVENT_LEN = CONFIG["event_start"], CONFIG["event_length"]
+SEEDS = seeds(CONFIG["seeds"])
+ROBOTS = CONFIG["robots"]
+DENSITY = CONFIG["density"]
+RATES = CONFIG["rates"]
+BIN = CONFIG["bin"]
 
-BLOCK = tuple((x, 10) for x in range(14, 26))     # deponun ortasındaki yatay koridordan 12 hücre
-SCENARIOS = {
-    "none": (),
-    "block": (Event("block", EVENT_START, EVENT_LEN, cells=BLOCK),),
-    "fail": (Event("fail", EVENT_START, EVENT_LEN, count=5),),
-    "both": (Event("block", EVENT_START, EVENT_LEN, cells=BLOCK),
-             Event("fail", EVENT_START, EVENT_LEN, count=5)),
+BLOCK = row_cells(CONFIG["block_cells"])
+EVENTS = {
+    "block": Event("block", EVENT_START, EVENT_LEN, cells=BLOCK),
+    "fail": Event("fail", EVENT_START, EVENT_LEN, count=CONFIG["fail_count"]),
 }
+SCENARIOS = {name: tuple(EVENTS[k] for k in kinds) for name, kinds in CONFIG["scenarios"].items()}
 POLICIES = {
     "P0": dict(),
     "P1": dict(planner="windowed"),

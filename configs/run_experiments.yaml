@@ -1,0 +1,10 @@
+# tools/run_experiments.py ilk ana deneyi (bağımsız A* ve WHCA*, agitation karşılaştırması).
+warmup: 200
+horizon: 1000
+seeds: {start: 0, count: 10}
+densities: [low, medium, high]
+# yük seviyesi -> robot sayısı ve adım başına sipariş
+loads:
+  low: {robots: 10, rate: 0.15}
+  medium: {robots: 20, rate: 0.30}
+  high: {robots: 30, rate: 0.45}

@@ -1,0 +1,6 @@
+# tools/export_scene.py, tek robotlu ilk A* demosunun (Warehouse.unity) senaryoları.
+width: 28
+height: 17
+scenario_count: 24
+obstacle_rate: 0.10        # koridor hücrelerinin yaklaşık %10'u engel
+min_goal_distance: 18      # hedef başlangıçtan en az bu kadar uzakta olsun (manhattan)

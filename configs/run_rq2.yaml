@@ -1,0 +1,20 @@
+# tools/run_rq2.py deneyi. Koridor kapanması ve robot arızası altında yöntemler karşılaştırılır.
+warmup: 200
+horizon: 1000
+density: medium          # raf yoğunluğu (low, medium, high)
+robots: 30
+rates: [0.45, 0.6]       # adım başına sipariş
+seeds: {start: 0, count: 30}
+bin: 50                  # zaman serisinde tamamlanan siparişler kaç adımlık dilimlerde sayılır
+
+event_start: 500         # olayın başladığı adım
+event_length: 300        # olayın sürdüğü adım sayısı
+block_cells: {row: 10, x_from: 14, x_to: 25}   # kapanan koridor parçası, deponun ortasındaki yatay koridordan 12 hücre
+fail_count: 5            # arızalanan robot sayısı, o an görevde olanlardan rastgele seçilir
+
+# Senaryo adı ve o senaryoda olan olaylar
+scenarios:
+  none: []
+  block: [block]
+  fail: [fail]
+  both: [block, fail]

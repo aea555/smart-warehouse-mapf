@@ -1,0 +1,17 @@
+# tools/train_priority.py, planlama sırası ağırlıklarının çapraz entropi yöntemiyle (CEM) bulunması.
+warmup: 200
+horizon: 1000
+robots: 30
+density: medium
+rates: [0.6, 0.8]
+scale: [1, 1, 20, 20, 5, 3, 10]   # özelliklerin tipik büyüklüğü, ağırlıklar bu değerlere bölünür
+population: 24                    # her turda denenen ağırlık seti
+elite: 6                          # her turda seçilen en iyi set sayısı
+iterations: 12                    # tur sayısı
+seeds_per_iteration: 6            # her set bir turda kaç simülasyonda denenir
+train_seed_start: 1000            # eğitim seed'leri 1000'den başlar
+train_seed_pool: 100              # ve 100 seed'lik havuzda döner (1000-1099)
+init_std: 2.0                     # başlangıçta ağırlıkların standart sapması
+min_std: 0.05                     # standart sapma bu kadarın altına inmez
+rng_seed: 0
+val_seeds: {start: 2000, count: 10}

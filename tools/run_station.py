@@ -23,18 +23,20 @@ from dataclasses import asdict
 from pathlib import Path
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import load_config, seeds
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.sim import Simulation
 from warehouse_mapf.stations import LearnedStation, NearestStation, QueueAwareStation
 from warehouse_mapf.warehouse import generate_warehouse
 
 ROOT = Path(__file__).resolve().parent.parent
-WARMUP, HORIZON = 200, 1000
-DENSITY = "medium"
-ROBOTS = [20, 30]
-RATES = [0.45, 0.6, 0.8]
-TEST_SEEDS = range(30)
-SELECTORS = ["random", "nearest", "rule", "learned", "learned-v1x"]
+CONFIG = load_config(__file__)    # configs/run_station.yaml
+WARMUP, HORIZON = CONFIG["warmup"], CONFIG["horizon"]
+DENSITY = CONFIG["density"]
+ROBOTS = CONFIG["robots"]
+RATES = CONFIG["rates"]
+TEST_SEEDS = seeds(CONFIG["test_seeds"])
+SELECTORS = CONFIG["selectors"]
 
 
 def make(selector: str):

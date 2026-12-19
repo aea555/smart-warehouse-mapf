@@ -1,0 +1,15 @@
+# tools/train_station_v2.py, masa seçicinin v2 denemesi. Final deneylerde kullanılmadı.
+warmup: 200
+horizon: 1000
+robots: 30
+density: medium
+rates: [0.45, 0.6, 0.8]
+train_seeds: {start: 1000, count: 40}
+val_seeds: {start: 2000, count: 10}
+ridges: [0.1, 1.0, 10.0, 100.0, 1000.0]
+# kopya simülasyonlarla etiketleme (RolloutLabeler)
+labeler:
+  alpha: 2.0         # etiketleme sırasında masa seçen kuralın sıra katsayısı
+  epsilon: 0.1       # rastgele masa seçme oranı
+  sample: 0.25       # kararların ne kadarının etiketleneceği
+  horizon: 60        # kopya simülasyonun kaç adım ileri sarılacağı

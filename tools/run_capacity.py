@@ -15,16 +15,18 @@ from dataclasses import asdict
 from pathlib import Path
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import load_config, seeds
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.sim import Simulation
 from warehouse_mapf.warehouse import generate_warehouse
 
-WARMUP = 200
-HORIZON = 1000
-SEEDS = range(10)
-DENSITY = "medium"
-ROBOTS = [10, 20, 30]
-RATES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2]   # adım başına beklenen sipariş
+CONFIG = load_config(__file__)    # configs/run_capacity.yaml
+WARMUP = CONFIG["warmup"]
+HORIZON = CONFIG["horizon"]
+SEEDS = seeds(CONFIG["seeds"])
+DENSITY = CONFIG["density"]
+ROBOTS = CONFIG["robots"]
+RATES = CONFIG["rates"]
 POLICIES = {
     "P0": {"agitation": True},                 # baseline, bağımsız A* + Local Repair
     "P1-CA": {"planner": "cooperative"},       # Cooperative A*, rotanın tamamı rezerve edilir

@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import load_config, seeds
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.priority import LinearPriority, heuristic
 from warehouse_mapf.sim import Simulation
@@ -29,12 +30,13 @@ from warehouse_mapf.stations import LearnedStation
 from warehouse_mapf.warehouse import generate_warehouse
 
 ROOT = Path(__file__).resolve().parent.parent
-WARMUP, HORIZON = 200, 1000
-DENSITY = "medium"
-ROBOTS = [20, 30]
-RATES = [0.45, 0.6, 0.8]
-TEST_SEEDS = range(30)
-POLICIES = ["random", "carrying-first", "learned"]
+CONFIG = load_config(__file__)    # configs/run_priority.yaml
+WARMUP, HORIZON = CONFIG["warmup"], CONFIG["horizon"]
+DENSITY = CONFIG["density"]
+ROBOTS = CONFIG["robots"]
+RATES = CONFIG["rates"]
+TEST_SEEDS = seeds(CONFIG["test_seeds"])
+POLICIES = CONFIG["policies"]
 
 
 def make(name: str):

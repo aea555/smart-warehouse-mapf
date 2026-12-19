@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import load_config, seeds
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.priority import FEATURES, LinearPriority, heuristic
 from warehouse_mapf.sim import Simulation
@@ -29,12 +30,13 @@ from warehouse_mapf.stations import LearnedStation
 from warehouse_mapf.warehouse import generate_warehouse
 
 ROOT = Path(__file__).resolve().parent.parent
-WARMUP, HORIZON = 200, 1000
-ROBOTS, DENSITY = 30, "medium"
-RATES = [0.6, 0.8]
-SCALE = np.array([1, 1, 20, 20, 5, 3, 10], dtype=float)   # özelliklerin tipik büyüklüğü
-POP, ELITE, ITERS, SEEDS_PER_ITER = 24, 6, 12, 6
-VAL_SEEDS = range(2000, 2010)
+CONFIG = load_config(__file__)    # configs/train_priority.yaml
+WARMUP, HORIZON = CONFIG["warmup"], CONFIG["horizon"]
+ROBOTS, DENSITY = CONFIG["robots"], CONFIG["density"]
+RATES = CONFIG["rates"]
+SCALE = np.array(CONFIG["scale"], dtype=float)   # özelliklerin tipik büyüklüğü
+POP, ELITE, ITERS, SEEDS_PER_ITER = CONFIG["population"], CONFIG["elite"], CONFIG["iterations"], CONFIG["seeds_per_iteration"]
+VAL_SEEDS = seeds(CONFIG["val_seeds"])
 
 
 def evaluate(args) -> float:
@@ -56,19 +58,20 @@ def score(pool, candidates, seeds) -> list[float]:
 
 
 def main() -> None:
-    rng = np.random.default_rng(0)
+    rng = np.random.default_rng(CONFIG["rng_seed"])
     dim = len(FEATURES)
-    mean, std = np.zeros(dim), np.full(dim, 2.0)
+    mean, std = np.zeros(dim), np.full(dim, CONFIG["init_std"])
     log = []
     with ProcessPoolExecutor() as pool:
         for it in range(ITERS):
-            seeds = [1000 + (it * SEEDS_PER_ITER + k) % 100 for k in range(SEEDS_PER_ITER)]
+            iter_seeds = [CONFIG["train_seed_start"] + (it * SEEDS_PER_ITER + k) % CONFIG["train_seed_pool"]
+                          for k in range(SEEDS_PER_ITER)]
             cands = [mean.tolist()] + [(mean + std * rng.standard_normal(dim)).tolist() for _ in range(POP - 1)]
-            fitness = score(pool, cands, seeds)
+            fitness = score(pool, cands, iter_seeds)
             order = np.argsort(fitness)[::-1]
             elite = np.array([cands[i] for i in order[:ELITE]])
             mean = elite.mean(axis=0)
-            std = elite.std(axis=0) + 0.05                 # sapma sıfıra inmesin, arama dursun istemiyoruz
+            std = elite.std(axis=0) + CONFIG["min_std"]    # sapma sıfıra inmesin, arama dursun istemiyoruz
             log.append({"iter": it, "best": max(fitness), "mean_candidate": fitness[0],
                         "median": float(np.median(fitness)), **{f: round(v, 3) for f, v in zip(FEATURES, mean)}})
             print(f"tur {it + 1}/{ITERS}: en iyi {max(fitness):.2f}, ortalama aday {fitness[0]:.2f}, "

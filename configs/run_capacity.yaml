@@ -1,0 +1,7 @@
+# tools/run_capacity.py deneyi. Sipariş geliş hızı artırılarak yöntemlerin kapasitesi ölçülür.
+warmup: 200
+horizon: 1000
+seeds: {start: 0, count: 10}
+density: medium
+robots: [10, 20, 30]
+rates: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2]   # adım başına beklenen sipariş

@@ -22,18 +22,21 @@ from pathlib import Path
 import numpy as np
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import load_config, seeds
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.sim import Simulation
 from warehouse_mapf.stations import LearnedStation, RolloutLabeler
 from warehouse_mapf.warehouse import generate_warehouse
 
 ROOT = Path(__file__).resolve().parent.parent
-WARMUP, HORIZON = 200, 1000
-ROBOTS, DENSITY = 30, "medium"
-RATES = [0.45, 0.6, 0.8]
-TRAIN_SEEDS = range(1000, 1040)
-VAL_SEEDS = range(2000, 2010)
-RIDGES = [0.1, 1.0, 10.0, 100.0, 1000.0]
+CONFIG = load_config(__file__)    # configs/train_station_v2.yaml
+WARMUP, HORIZON = CONFIG["warmup"], CONFIG["horizon"]
+ROBOTS, DENSITY = CONFIG["robots"], CONFIG["density"]
+RATES = CONFIG["rates"]
+TRAIN_SEEDS = seeds(CONFIG["train_seeds"])
+VAL_SEEDS = seeds(CONFIG["val_seeds"])
+RIDGES = CONFIG["ridges"]
+LABELER = CONFIG["labeler"]
 
 
 def simulate(seed: int, rate: float, station):
@@ -45,7 +48,7 @@ def simulate(seed: int, rate: float, station):
 
 def collect(job):
     k, seed = job
-    labeler = RolloutLabeler(alpha=2.0, epsilon=0.1, sample=0.25, horizon=60, seed=seed)
+    labeler = RolloutLabeler(**LABELER, seed=seed)
     simulate(seed, RATES[k % len(RATES)], labeler)
     return np.array(labeler.X), np.array(labeler.y)
 

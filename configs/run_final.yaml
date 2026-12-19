@@ -1,0 +1,23 @@
+# tools/run_final.py ana deneyi. Bütün yöntemler bütün depo düzenlerinde çalıştırılır.
+warmup: 200        # ısınma adımı, sonuçlara katılmaz
+horizon: 1000      # ölçülen adım sayısı
+
+# Her düzen için denenen robot sayıları, sipariş geliş hızları (adım başına) ve seed'ler.
+# low, medium ve high üretilen depolardır (raf yoğunluğu). movingai, maps/ altındaki benchmark haritasıdır.
+layouts:
+  low:
+    robots: [10, 20, 30]
+    rates: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2]
+    seeds: {start: 0, count: 30}
+  medium:
+    robots: [10, 20, 30]
+    rates: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2]
+    seeds: {start: 0, count: 30}
+  high:
+    robots: [10, 20, 30]
+    rates: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2]
+    seeds: {start: 0, count: 30}
+  movingai:
+    robots: [50, 100]
+    rates: [0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.5]
+    seeds: {start: 0, count: 10}

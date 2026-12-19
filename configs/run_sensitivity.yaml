@@ -1,0 +1,8 @@
+# tools/run_sensitivity.py deneyi. WHCA* pencere boyunun etkisine bakılır.
+warmup: 200
+horizon: 1000
+density: medium
+robots: 30
+rates: [0.45, 0.8]       # yüksek yük ve kapasitenin üstünde bir yük
+seeds: {start: 0, count: 10}
+windows: [4, 8, 16, 32]  # yeniden planlama aralığı her zaman pencerenin yarısıdır

@@ -1,0 +1,8 @@
+# tools/run_priority.py, WHCA* planlama sırası kurallarının test değerlendirmesi.
+warmup: 200
+horizon: 1000
+density: medium
+robots: [20, 30]
+rates: [0.45, 0.6, 0.8]
+test_seeds: {start: 0, count: 30}
+policies: [random, carrying-first, learned]

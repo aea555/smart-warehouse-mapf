@@ -14,12 +14,14 @@ import random
 from pathlib import Path
 
 from warehouse_mapf.astar import find_path, manhattan
+from warehouse_mapf.config import load_config
 from warehouse_mapf.grid import Cell, Grid
 
-WIDTH, HEIGHT = 28, 17
-SCENARIO_COUNT = 24
-OBSTACLE_RATE = 0.10        # koridor hücrelerinin yaklaşık %10'u engel
-MIN_GOAL_DISTANCE = 18      # hedef başlangıçtan en az bu kadar uzakta olsun (manhattan)
+CONFIG = load_config(__file__)    # configs/export_scene.yaml
+WIDTH, HEIGHT = CONFIG["width"], CONFIG["height"]
+SCENARIO_COUNT = CONFIG["scenario_count"]
+OBSTACLE_RATE = CONFIG["obstacle_rate"]
+MIN_GOAL_DISTANCE = CONFIG["min_goal_distance"]
 
 OUT = Path(__file__).resolve().parent.parent / "unity" / "Assets" / "StreamingAssets" / "scene.json"
 

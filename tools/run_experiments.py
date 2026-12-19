@@ -14,16 +14,18 @@ from dataclasses import asdict
 from pathlib import Path
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import load_config, seeds
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.sim import Simulation
 from warehouse_mapf.warehouse import generate_warehouse
 
-WARMUP = 200     # ısınma süresi, metriklere katılmaz
-HORIZON = 1000   # ölçülen adım sayısı
-SEEDS = range(10)
-DENSITIES = ["low", "medium", "high"]
+CONFIG = load_config(__file__)    # configs/run_experiments.yaml
+WARMUP = CONFIG["warmup"]
+HORIZON = CONFIG["horizon"]
+SEEDS = seeds(CONFIG["seeds"])
+DENSITIES = CONFIG["densities"]
 # yük seviyesi -> (robot sayısı, adım başına sipariş)
-LOADS = {"low": (10, 0.15), "medium": (20, 0.30), "high": (30, 0.45)}
+LOADS = {name: (c["robots"], c["rate"]) for name, c in CONFIG["loads"].items()}
 # politika -> (atama fonksiyonu, Simulation'a ek ayarlar)
 POLICIES = {
     "P0_no_agitation": (greedy_assign, {"agitation": False}),
