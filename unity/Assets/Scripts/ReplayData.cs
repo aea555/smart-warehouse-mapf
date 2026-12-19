@@ -15,6 +15,9 @@ public class ReplayFrame
     public int[] plan;       // ReplayRun.plans içindeki plan, yoksa -1
     public int[] planOffset; // planın kaçıncı hücresinde
     public int[] order;      // ilgili sipariş, yoksa -1
+    public int[] next;       // açık artırmada kazanılmış sıradaki sipariş, yoksa -1
+    public int[] bid;        // mevcut siparişi açık artırmada kazandığı teklif (adım), yoksa -1
+    public int[] rank;       // WHCA*'ta son toplu planlamadaki sırası (0 ilk), yoksa -1
     public int[] phase;      // 0 boşta, 1 toplamaya gidiyor, 2 teslimata gidiyor, 3 parka dönüyor
     public int[] blocked;    // art arda ilerleyemediği adım sayısı
     public int[] failed;     // bu adımda arızalı robotlar
@@ -42,6 +45,15 @@ public class ReplayOrder
     public CellXY drop;
 }
 
+// Bir siparişte hangi masanın seçildiği ve masaların puanı (küçük olan iyi)
+[Serializable]
+public class StationNote
+{
+    public int order;
+    public int chosen;       // drops dizisindeki sırası
+    public float[] scores;
+}
+
 [Serializable]
 public class ReplayRun
 {
@@ -59,10 +71,15 @@ public class ReplayRun
     public CellXY[] shelves;
     public CellXY[] walls;
     public CellXY[] stations;
-    public CellXY[] drops;
+    public CellXY[] drops;   // masaların önündeki teslimat hücreleri, masa numarası bu sıraya göre
     public CellXY[] parks;
     public int ordersArrived;
     public ReplayOrder[] orders;
+    public string assignment;    // "greedy" ya da "auction"
+    public string stationMode;   // "order" (siparişle gelir), "rule" ya da "learned"
+    public float alpha;          // kural tabanlı masa seçimindeki sıra katsayısı
+    public string priorityMode;  // "none", "random", "rule" ya da "learned"
+    public StationNote[] stationNotes;
     public ReplayPlan[] plans;
     public ReplayFrame[] frames;
 }
@@ -75,6 +92,7 @@ public class ReplayEvent
     public string kind;      // "block" ya da "fail"
     public int start;
     public int duration;
+    public int count;        // arızalanan robot sayısı
 }
 
 [Serializable]
@@ -85,6 +103,11 @@ public class PolicySeries
     public float[] meanTime; // ortalama tamamlanma süresi
     public int[] open;       // bekleyen sipariş
     public int[] stuck;      // ilerleyemeyen robot
+    public float[] throughput;    // 100 adımda tamamlanan sipariş
+    public float[] waitPerOrder;  // tamamlanan sipariş başına bekleme adımı
+    public int[] conflicts;       // tespit edilen çakışma
+    public float[] distance;      // robot başına gidilen yol (adım)
+    public int deadlocked;        // simülasyon tıkanmış hâlde bittiyse 1
 }
 
 [Serializable]
@@ -93,6 +116,7 @@ public class ScenarioInfo
     public string id;
     public string title;
     public string about;
+    public string layout;
     public int robots;
     public float rate;
     public int seed;

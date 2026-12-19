@@ -27,10 +27,11 @@ class Bidder:
 
 
 def auction(bidders: list[Bidder], orders: list[Order],
-            dist: Callable[[Cell, Cell], int]) -> list[tuple[int, int]]:
+            dist: Callable[[Cell, Cell], int], bids: list[int] | None = None) -> list[tuple[int, int]]:
     """(sipariş id, robot id) çiftlerini atanma sırasıyla döndürür.
 
     Eşitlikte önce gelen sipariş, sonra küçük id'li robot kazanır.
+    bids verilirse kazanan tekliflerin değeri de aynı sırayla bu listeye eklenir (sadece arayüz için).
     """
     bidders = [Bidder(b.robot, b.free_in, b.pos, b.slots) for b in bidders if b.slots > 0]
     remaining = list(orders)
@@ -51,6 +52,8 @@ def auction(bidders: list[Bidder], orders: list[Order],
         _, i, j = best
         b, o = bidders[i], remaining[j]
         result.append((o.id, b.robot))
+        if bids is not None:
+            bids.append(table[i][j])
 
         # kazanan robot bu siparişi teslim ettiği yerde ve o kadar adım sonra boşalır
         b.free_in = table[i][j] + dist(o.pick, o.drop)

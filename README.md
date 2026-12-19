@@ -108,6 +108,10 @@ Ana deneyde üç farklı raf yoğunluğunda üretilen depolar ve MovingAI'dan al
 kullanıldı. Robot sayısı 10 ile 100, sipariş geliş hızı adım başına 0,1 ile 1,5 arasında değiştirildi.
 Sonuçlar `results/` klasörüne CSV olarak yazılır.
 
+Deneylerin ayarları `configs/` klasöründeki YAML dosyalarındadır. Her script kendi adındaki dosyayı okur,
+örneğin `tools/run_final.py` ayarlarını `configs/run_final.yaml` dosyasından alır. Robot sayısı, sipariş
+geliş hızı, seed'ler ve eğitim ayarları bu dosyalardan değiştirilebilir. Kodu değiştirmek gerekmez.
+
 ![Sonuçlar](docs/media/final_capacity.png)
 
 Bağımsız A* yoğun durumlarda simülasyonların bir kısmında kalıcı olarak kilitlendi. WHCA* kullanan
@@ -116,17 +120,35 @@ ulaştı. İkisi arasındaki fark küçük.
 
 ## Unity
 
+Unity simülasyonu kendisi çalıştırmaz, Python'un kaydettiği simülasyonları oynatır. Senaryolar
+`configs/export_replay.yaml` dosyasında tanımlıdır. Bu dosyada robot sayısı, sipariş geliş hızı, depo düzeni,
+seed ve olaylar (koridor kapanması, robot arızası) değiştirilebilir ya da yeni senaryo eklenebilir.
+
 ```bash
-uv run python tools/export_replay.py   # simülasyon kayıtlarını üretir
+uv run python tools/export_replay.py   # senaryoları çalıştırır, kayıtları unity/Assets/StreamingAssets/replays/ altına yazar
 ```
 
-Sonra `unity/` klasörü Unity 6 ile açılır ve `Assets/Scenes/Replay.unity` sahnesi çalıştırılır.
-Unity simülasyonu kendisi çalıştırmaz, Python'un kaydettiği simülasyonları oynatır.
+Sonra `unity/` klasörü Unity 6000.6.2f1 ile açılır ve `Assets/Scenes/Replay.unity` sahnesi çalıştırılır.
+macOS build'i Unity'de File → Build Profiles → macOS → Build adımlarıyla `unity/Builds/` klasörüne alınır.
+Build alınmadan önce `export_replay.py` çalıştırılmış olmalıdır, çünkü kayıtlar build'in içine kopyalanır.
 
-Ekran ikiye bölünür ve aynı siparişler iki farklı yöntemle yan yana oynatılır. Üstten senaryo seçilir:
-normal gün, yoğun gün, koridor kapanması, robot arızası ve büyük depo. Haritaların üstündeki oklarla
-yöntem değiştirilir. Altta oynatma, hız ve zaman çubuğu var. Robota tıklanınca rotası görünür.
-H tuşu, robotların en çok beklediği yerleri gösteren heatmap'i açar.
+Ekran ikiye bölünür ve aynı siparişler iki farklı yöntemle yan yana oynatılır. Sol üstteki menüden senaryo
+seçilir. Düşük, orta ve yüksek yük senaryolarının yanında koridor kapanması, robot arızası ve büyük depo
+senaryoları da vardır. Haritaların üstündeki oklarla yöntem değiştirilir.
+
+Altta başa alma, oynatma, tek adım ilerletme ve hız (1×, 2×, 4×, 8×, 16×) butonları ile zaman çubuğu
+bulunur. 1× hızda saniyede 4 adım oynatılır. Her haritanın altında altı değer canlı olarak gösterilir.
+Bunlar teslim edilen sipariş sayısı, 100 adımda teslim edilen sipariş (throughput), ortalama teslim süresi,
+sipariş başına bekleme, çakışma sayısı ve robot başına gidilen yoldur. Simülasyon bitince ya da Σ butonuna
+basılınca bütün yöntemlerin sonuçlarını karşılaştıran özet ekranı açılır.
+
+![Özet ekranı](docs/media/ui-summary.png)
+
+Robota tıklanınca planlanan rotası çizilir ve bir kart açılır. Kartta robotun durumu, hedefi, siparişi
+ve o anki hareketi yazar. Ayrıca kararların gerekçesi verilir: siparişi açık artırmada hangi teklifle
+kazandığı, masanın hangi puanlarla seçildiği ve WHCA*'ta kaçıncı sırada planlandığı. Haritadaki masalar
+numaralıdır ve kartta masa puanları bu sırayla verilir. H tuşu, robotların en çok beklediği yerleri
+gösteren heatmap'i açar.
 
 ## Game AI Connection
 

@@ -2,11 +2,11 @@
 
     uv run python tools/export_replay.py
 
-Her senaryo P0, P1, P2 ve P3 ile ayrı ayrı çalıştırılır. Aynı senaryoda siparişler aynıdır.
-Unity hiçbir şey hesaplamaz, sadece bu kayıtları oynatır.
+Senaryolar ve yöntemler configs/export_replay.yaml dosyasından okunur. Her senaryo her yöntemle ayrı ayrı
+çalıştırılır. Aynı senaryoda siparişler aynıdır. Unity hiçbir şey hesaplamaz, sadece bu kayıtları oynatır.
 Kayıtlar unity/Assets/StreamingAssets/replays/ altına yazılır. index.json senaryo listesini ve her adımın
-özet metriklerini tutar. <senaryo>_<politika>.json dosyaları ise simülasyonların tam kaydıdır
-(konumlar, planlar, siparişler).
+özet metriklerini tutar. <senaryo>_<yöntem>.json dosyaları ise simülasyonların tam kaydıdır
+(konumlar, planlar, siparişler ve kararların gerekçesi).
 """
 
 from __future__ import annotations
@@ -18,37 +18,20 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from warehouse_mapf.assignment import greedy_assign
+from warehouse_mapf.config import events, load_config
 from warehouse_mapf.orders import generate_orders
 from warehouse_mapf.policies import policy_options
-from warehouse_mapf.sim import Event, Simulation
+from warehouse_mapf.sim import Simulation
+from warehouse_mapf.stations import LearnedStation, QueueAwareStation
 from warehouse_mapf.warehouse import generate_warehouse, load_movingai
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "unity" / "Assets" / "StreamingAssets" / "replays"
-WARMUP, HORIZON = 200, 1000
+CONFIG = load_config(__file__)    # configs/export_replay.yaml
+WARMUP, HORIZON = CONFIG["warmup"], CONFIG["horizon"]
+POLICIES = {p["id"]: p for p in CONFIG["policies"]}
+SCENARIOS = {s["id"]: s for s in CONFIG["scenarios"]}
 PHASES = {"idle": 0, "to_pick": 1, "to_drop": 2, "to_home": 3}
-
-# id -> (kısa ad, açıklama)
-POLICIES = {
-    "P0": ("Bağımsız A*", "Her robot kendi yolunu planlar, çarpışma olunca yerel olarak onarır (Local Repair A*)."),
-    "P1": ("WHCA*", "Robotlar sırayla, rezervasyon tablosuna bakarak 16 adımlık pencerede birlikte planlanır."),
-    "P2": ("+ açık artırma", "WHCA* + siparişler en ucuz teklifi veren robota dağıtılır, olayda yeniden planlanır."),
-    "P3": ("+ öğrenen modeller", "P2 + paketleme masasını ve planlama sırasını öğrenilmiş modeller seçer."),
-}
-BLOCK = tuple((x, 10) for x in range(14, 26))
-# id -> (başlık, açıklama, düzen, robot, adım başına sipariş, seed, olaylar)
-SCENARIOS = {
-    "normal": ("Normal gün", "30 robot, orta yük. Bütün politikalar talebe yetişebilmeli.",
-               "medium", 30, 0.45, 3, ()),
-    "busy": ("Yoğun gün", "30 robot, kapasitenin üstünde sipariş. Fark burada açılır.",
-             "medium", 30, 0.8, 3, ()),
-    "block": ("Koridor kapandı", "500. adımda orta koridorun 12 hücresi 300 adımlığına kapanır.",
-              "medium", 30, 0.6, 3, (Event("block", 500, 300, cells=BLOCK),)),
-    "fail": ("Robot arızası", "500. adımda 5 robot 300 adımlığına yerinde arızalanır.",
-             "medium", 30, 0.6, 3, (Event("fail", 500, 300, count=5),)),
-    "big": ("Büyük depo (MovingAI)", "Benchmark haritası warehouse-10-20-10-2-1, 100 robot. Modeller burada eğitilmedi.",
-            "movingai", 100, 0.8, 0, ()),
-}
 
 
 def warehouse(layout: str):
@@ -61,14 +44,39 @@ def xy(cells):
     return [{"x": x, "y": y} for x, y in sorted(cells)]
 
 
+def decision_modes(options: dict) -> dict:
+    """Yöntemin atama, masa seçimi ve planlama sırası kararlarını nasıl verdiği. Arayüz bunu metne çevirir."""
+    station, priority = options.get("station"), options.get("priority")
+    if isinstance(station, QueueAwareStation):
+        station_mode = "rule"
+    elif isinstance(station, LearnedStation):
+        station_mode = "learned"
+    else:
+        station_mode = "order"                       # masa siparişle birlikte rastgele gelir
+    if options.get("planner") != "windowed":
+        priority_mode = "none"                       # bağımsız A*'ta planlama sırası yok
+    elif priority is None:
+        priority_mode = "random"
+    else:
+        priority_mode = "learned" if priority.name == "learned" else "rule"
+    return {
+        "assignment": options.get("allocation", "greedy"),
+        "stationMode": station_mode,
+        "alpha": getattr(station, "alpha", 0.0),
+        "priorityMode": priority_mode,
+    }
+
+
 def record(job):
     sid, policy = job
-    title, about, layout, robots, rate, seed, events = SCENARIOS[sid]
-    w = warehouse(layout)
+    sc = SCENARIOS[sid]
+    w = warehouse(sc["layout"])
     grid = w.grid
-    orders = generate_orders(w, rate, WARMUP + HORIZON, random.Random(seed))
-    sim = Simulation(w, orders, robots, greedy_assign, horizon=HORIZON, warmup=WARMUP, seed=seed,
-                     events=events, **policy_options(policy))
+    robots = sc["robots"]
+    orders = generate_orders(w, sc["rate"], WARMUP + HORIZON, random.Random(sc["seed"]))
+    options = policy_options(policy)
+    sim = Simulation(w, orders, robots, greedy_assign, horizon=HORIZON, warmup=WARMUP, seed=sc["seed"],
+                     events=events(sc["events"]), **options)
 
     # Planlar bir kez yazılır, her adımda robot için sadece (plan no, plandaki yeri) tutulur.
     # Dosya böyle küçük kalıyor, kalan rota Unity tarafında bundan bulunur.
@@ -93,6 +101,7 @@ def record(job):
             "plan": [p for p, _ in refs],
             "planOffset": [o for _, o in refs],
             "order": [r.order.id if r.order else -1 for r in sim.robots],
+            "next": [r.next_order.id if r.next_order else -1 for r in sim.robots],
             "tx": [r.target[0] for r in sim.robots],
             "ty": [r.target[1] for r in sim.robots],
             "xs": [r.pos[0] for r in sim.robots],
@@ -103,6 +112,10 @@ def record(job):
             "phase": [PHASES[r.phase] for r in sim.robots],
             "blocked": [r.blocked_for for r in sim.robots],
             "failed": [r.id for r in sim.robots if r.failed(sim.t)],
+            # açık artırmada mevcut siparişi kazandığı teklif, açık artırma yoksa -1
+            "bid": [sim.winning_bids.get(r.order.id, -1) if r.order else -1 for r in sim.robots],
+            # WHCA*'ta son toplu planlamadaki sırası (0 ilk), bağımsız A*'ta -1
+            "rank": [sim.plan_rank.get(r.id, -1) for r in sim.robots],
             "closed": xy(sim.temp_blocked),
             "openPicks": xy({o.pick for o in sim.open_orders}),
             "arrived": sim._next_order,
@@ -111,15 +124,31 @@ def record(job):
             "conflicts": sim.conflicts,
         }
 
-    # ısınma bittikten sonraki adımların özeti
-    summary = {"completed": [], "meanTime": [], "open": [], "stuck": []}
+    # Isınma bittikten sonraki adımların özeti. Tanımlar Simulation.run() ile aynı, son adımdaki değerler
+    # deney CSV'lerindeki metriklere eşittir.
+    summary = {"completed": [], "meanTime": [], "open": [], "stuck": [],
+               "throughput": [], "waitPerOrder": [], "conflicts": [], "distance": []}
+    base = None
 
     def summarize():
+        nonlocal base
+        if sim.t == WARMUP:
+            base = sim._counters()
         times = [ct for s, ct in zip(sim.completion_steps, sim.completion_times) if s >= WARMUP]
-        summary["completed"].append(len(times))
-        summary["meanTime"].append(round(sum(times) / len(times), 1) if times else 0)
+        done = len(times)
+        summary["completed"].append(done)
+        summary["meanTime"].append(round(sum(times) / done, 1) if done else 0)
         summary["open"].append(len(sim.open_orders))
         summary["stuck"].append(sum(1 for r in sim.robots if r.blocked_for > 0))
+        if base is None or sim.t == WARMUP:
+            for k in ("throughput", "waitPerOrder", "conflicts", "distance"):
+                summary[k].append(0)
+            return
+        now = sim._counters()
+        summary["throughput"].append(round(100 * done / (sim.t - WARMUP), 2))
+        summary["waitPerOrder"].append(round((now["waits"] - base["waits"]) / done, 2) if done else 0)
+        summary["conflicts"].append(now["conflicts"] - base["conflicts"])
+        summary["distance"].append(round((now["distance"] - base["distance"]) / robots, 1))
 
     frames = [frame()]
     summarize()
@@ -127,6 +156,7 @@ def record(job):
         sim.step()
         frames.append(frame())
         summarize()
+    summary["deadlocked"] = int(sim.in_stall)
 
     static = set(grid.blocked)
     drops = set(w.drop_cells)
@@ -136,24 +166,29 @@ def record(job):
              if x in (0, grid.width - 1) or y in (0, grid.height - 1)}
     run = {
         "scenario": sid,
-        "label": title,
+        "label": sc["title"],
         "policyId": policy,
-        "policy": POLICIES[policy][0],
-        "density": layout,
+        "policy": POLICIES[policy]["name"],
+        "density": sc["layout"],
         "robots": robots,
-        "rate": rate,
-        "seed": seed,
+        "rate": sc["rate"],
+        "seed": sc["seed"],
         "warmup": WARMUP,
         "width": grid.width,
         "height": grid.height,
         "shelves": xy(static - stations - walls),
         "walls": xy(walls),
         "stations": xy(stations),
-        "drops": xy(w.drop_cells),
+        # masalar warehouse.drop_cells sırasıyla yazılır, masa seçimi kayıtlarındaki numaralar bu sıraya göredir
+        "drops": [{"x": x, "y": y} for x, y in w.drop_cells],
         "parks": xy(w.park_cells),
         "ordersArrived": sim._next_order,
         "orders": [{"id": o.id, "arrival": o.arrival, "pick": {"x": o.pick[0], "y": o.pick[1]},
                     "drop": {"x": o.drop[0], "y": o.drop[1]}} for o in orders],
+        **decision_modes(options),
+        # masa seçimi kararları: hangi siparişte hangi masa seçildi ve masaların puanı (küçük olan iyi)
+        "stationNotes": [{"order": oid, "chosen": i, "scores": [round(s, 1) for s in (scores or [])]}
+                         for oid, (i, scores) in sorted(sim.station_notes.items())],
         "plans": plans,
         "frames": frames,
     }
@@ -170,12 +205,14 @@ def main() -> None:
         results = list(pool.map(record, jobs))
     summaries = {(s, p): summ for s, p, summ in results}
 
-    index = {"policies": [{"id": p, "name": n, "about": a} for p, (n, a) in POLICIES.items()], "scenarios": []}
-    for sid, (title, about, layout, robots, rate, seed, events) in SCENARIOS.items():
+    index = {"policies": [{"id": p["id"], "name": p["name"], "about": p["about"]} for p in POLICIES.values()],
+             "scenarios": []}
+    for sid, sc in SCENARIOS.items():
         index["scenarios"].append({
-            "id": sid, "title": title, "about": about, "robots": robots, "rate": rate, "seed": seed,
-            "warmup": WARMUP,
-            "events": [{"kind": e.kind, "start": e.start, "duration": e.duration} for e in events],
+            "id": sid, "title": sc["title"], "about": sc["about"], "layout": sc["layout"],
+            "robots": sc["robots"], "rate": sc["rate"], "seed": sc["seed"], "warmup": WARMUP,
+            "events": [{"kind": e["kind"], "start": e["start"], "duration": e["duration"], "count": e.get("count", 0)}
+                       for e in sc["events"]],
             "series": [{"policy": p, **summaries[(sid, p)]} for p in POLICIES],
         })
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))

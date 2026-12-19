@@ -90,6 +90,7 @@ class QueueAwareStation:
 
     def choose(self, sim: Simulation, robot: Robot) -> int:
         feats = station_features(sim, robot)
+        self.last_scores = [f[0] + self.alpha * f[1] for f in feats]    # arayüzde gösterilir
         return min(range(len(feats)), key=lambda i: (feats[i][0] + self.alpha * feats[i][1], i))
 
     def on_delivery(self, robot_id: int, t: int) -> None:
@@ -136,10 +137,12 @@ class LearnedStation:
 
     def choose(self, sim: Simulation, robot: Robot) -> int:
         feats = self.features(sim, robot)
+        self.last_scores = None
         if self.rng.random() < self.epsilon:
             i = self.rng.randrange(len(feats))
         else:
             pred = self.predict(feats)
+            self.last_scores = [float(v) for v in pred]    # arayüzde gösterilir
             i = int(np.argmax(pred) if self.maximize else np.argmin(pred))
         self._pending[robot.id] = (_poly(feats[i]), sim.t)
         return i

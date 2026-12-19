@@ -39,6 +39,9 @@ public class ReplayPane
     LineRenderer route;
     SpriteRenderer selectRing, targetMark;
 
+    readonly Dictionary<int, StationNote> stationNotes = new Dictionary<int, StationNote>();
+    readonly Dictionary<int, ReplayOrder> orderById = new Dictionary<int, ReplayOrder>();
+
     Texture2D heatTex;
     SpriteRenderer heatSprite;
     Color32[] heatPixels;
@@ -74,6 +77,11 @@ public class ReplayPane
         world = new GameObject($"World {offset}").transform;
         if (selected >= run.robots) selected = -1;
         heatFrame = -1;
+
+        stationNotes.Clear();
+        foreach (var note in run.stationNotes ?? new StationNote[0]) stationNotes[note.order] = note;
+        orderById.Clear();
+        foreach (var o in run.orders) orderById[o.id] = o;
 
         BuildMap();
         closedRoot = Group("Closed");
@@ -293,4 +301,17 @@ public class ReplayPane
     }
 
     public Vector3 RobotPosition(int r) => robots[r].transform.position;
+
+    // siparişte masa seçicinin kararı, seçici yoksa ya da henüz karar verilmediyse null
+    public StationNote Note(int order) => stationNotes.TryGetValue(order, out var n) ? n : null;
+
+    public ReplayOrder Order(int id) => orderById.TryGetValue(id, out var o) ? o : null;
+
+    // (x, y) bir masanın teslimat hücresiyse masanın numarası (1'den başlar), değilse 0
+    public int StationNumber(int x, int y)
+    {
+        for (int i = 0; i < run.drops.Length; i++)
+            if (run.drops[i].x == x && run.drops[i].y == y) return i + 1;
+        return 0;
+    }
 }

@@ -1,0 +1,77 @@
+# tools/export_replay.py, Unity arayüzünde oynatılan senaryolar.
+# Bir senaryo eklemek ya da değiştirmek için bu dosya düzenlenir ve script yeniden çalıştırılır.
+warmup: 200        # ısınma adımı, arayüzdeki sayılara katılmaz
+horizon: 1000      # ısınmadan sonraki adım sayısı
+
+# Arayüzde seçilebilen yöntemler. id, src/warehouse_mapf/policies.py içindeki adla aynı olmalı.
+policies:
+  - id: P0
+    name: Bağımsız A*
+    about: Her robot kendi yolunu planlar, çarpışma olunca yerel olarak onarır (Local Repair A*).
+  - id: P1
+    name: WHCA*
+    about: Robotlar sırayla, rezervasyon tablosuna bakarak 16 adımlık pencerede birlikte planlanır.
+  - id: P2
+    name: + açık artırma
+    about: WHCA* + siparişler en ucuz teklifi veren robota dağıtılır, olayda yeniden planlanır.
+  - id: P3-rule
+    name: + kural tabanlı
+    about: P2 + masa sıraya göre seçilir, ürün taşıyan robot önce planlanır.
+  - id: P3
+    name: + öğrenen modeller
+    about: P2 + paketleme masasını ve planlama sırasını öğrenilmiş modeller seçer.
+
+# layout: low, medium, high (raf yoğunluğu) ya da movingai (benchmark haritası)
+# rate: adım başına gelen sipariş
+# events: block (koridor kapanması) ya da fail (robot arızası)
+scenarios:
+  - id: low
+    title: Düşük yük
+    about: 10 robot, az sipariş. Bütün yöntemler talebe yetişir.
+    layout: medium
+    robots: 10
+    rate: 0.15
+    seed: 3
+    events: []
+  - id: normal
+    title: Orta yük
+    about: 30 robot, orta yük. WHCA* kullanan yöntemler talebe yetişir, bağımsız A* yetişemez.
+    layout: medium
+    robots: 30
+    rate: 0.45
+    seed: 3
+    events: []
+  - id: busy
+    title: Yüksek yük
+    about: 30 robot, kapasitenin üstünde sipariş. Fark burada açılır.
+    layout: medium
+    robots: 30
+    rate: 0.8
+    seed: 3
+    events: []
+  - id: block
+    title: Koridor kapandı
+    about: 500. adımda orta koridorun 12 hücresi 300 adımlığına kapanır.
+    layout: medium
+    robots: 30
+    rate: 0.6
+    seed: 3
+    events:
+      - {kind: block, start: 500, duration: 300, cells: {row: 10, x_from: 14, x_to: 25}}
+  - id: fail
+    title: Robot arızası
+    about: 500. adımda 5 robot 300 adımlığına yerinde arızalanır.
+    layout: medium
+    robots: 30
+    rate: 0.6
+    seed: 3
+    events:
+      - {kind: fail, start: 500, duration: 300, count: 5}
+  - id: big
+    title: Büyük depo (MovingAI)
+    about: Benchmark haritası warehouse-10-20-10-2-1, 100 robot. Modeller burada eğitilmedi.
+    layout: movingai
+    robots: 100
+    rate: 0.8
+    seed: 0
+    events: []

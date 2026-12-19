@@ -150,6 +150,11 @@ class Simulation:
         self.stalls_resolved = 0
         self.in_stall = False
 
+        # Arayüzde gösterilen karar bilgileri. Simülasyonun kararlarını etkilemez.
+        self.winning_bids: dict[int, int] = {}                          # sipariş id -> kazanan teklif (adım)
+        self.station_notes: dict[int, tuple[int, list | None]] = {}     # sipariş id -> (seçilen masa, masa puanları)
+        self.plan_rank: dict[int, int] = {}                             # robot id -> son toplu planlamadaki sırası
+
     def plan(self, robot: Robot, avoid: set[Cell] | None = None) -> None:
         if robot.failed(self._now):
             self._hold_failed(robot)
@@ -215,6 +220,7 @@ class Simulation:
             self.rng.shuffle(order)
         else:
             order = self.priority.order(self)
+        self.plan_rank = {r.id: k for k, r in enumerate(order)}
         for r in order:
             self._plan_windowed(r)
 
@@ -431,9 +437,12 @@ class Simulation:
         candidates = pool[:max(1, 2 * len(bidders))]
         by_id = {o.id: o for o in candidates}
         assigned: set[int] = set()
-        for order_id, robot_id in auction(bidders, candidates, self.dist):
+        bids: list[int] = []
+        pairs = auction(bidders, candidates, self.dist, bids)
+        for (order_id, robot_id), bid in zip(pairs, bids):
             r, o = self.robots[robot_id], by_id[order_id]
             assigned.add(order_id)
+            self.winning_bids[order_id] = bid
             if r.order is None:                     # boştaki robot hemen bu işe başlar
                 r.order = o
                 r.phase = "to_pick"
@@ -458,6 +467,7 @@ class Simulation:
         if r.phase == "to_pick":
             if self.station is not None:      # istasyon ürün alınınca seçilir
                 i = self.station.choose(self, r)
+                self.station_notes[r.order.id] = (i, getattr(self.station, "last_scores", None))
                 r.order = replace(r.order, drop=self.warehouse.drop_cells[i])
             r.phase = "to_drop"
             self.plan(r)
