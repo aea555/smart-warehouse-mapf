@@ -4,6 +4,7 @@ warmup: 200        # ısınma adımı, arayüzdeki sayılara katılmaz
 horizon: 1000      # ısınmadan sonraki adım sayısı
 
 # Arayüzde seçilebilen yöntemler. id, src/warehouse_mapf/policies.py içindeki adla aynı olmalı.
+# label arayüzde görünen addır, verilmezse id kullanılır.
 policies:
   - id: P0
     name: Bağımsız A*
@@ -15,6 +16,7 @@ policies:
     name: + açık artırma
     about: P1'e açık artırmalı görev atama ve olay anında yeniden planlama eklenir.
   - id: P3-rule
+    label: P3 (kural)
     name: + kural tabanlı
     about: P2'ye kural tabanlı masa seçimi ve planlama sırası eklenir.
   - id: P3

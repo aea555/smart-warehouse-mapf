@@ -205,7 +205,8 @@ def main() -> None:
         results = list(pool.map(record, jobs))
     summaries = {(s, p): summ for s, p, summ in results}
 
-    index = {"policies": [{"id": p["id"], "name": p["name"], "about": p["about"]} for p in POLICIES.values()],
+    index = {"policies": [{"id": p["id"], "label": p.get("label", p["id"]), "name": p["name"], "about": p["about"]}
+                          for p in POLICIES.values()],
              "scenarios": []}
     for sid, sc in SCENARIOS.items():
         index["scenarios"].append({

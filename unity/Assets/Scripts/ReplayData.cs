@@ -129,6 +129,7 @@ public class ScenarioInfo
 public class PolicyInfo
 {
     public string id;
+    public string label;     // arayüzde görünen ad
     public string name;
     public string about;
 }

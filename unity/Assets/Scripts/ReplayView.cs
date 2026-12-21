@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -11,6 +12,8 @@ using UnityEngine.InputSystem;
 //
 // Boşluk oynatır ya da duraklatır, sağ ve sol ok tek adım ilerletir, R başa alır. Tekerlekle yakınlaştırılır,
 // sürükleyerek kaydırılır. Robota tıklanınca rotası ve karar bilgisi görünür, Esc seçimi kaldırır. H ısı haritasını açar.
+//
+// -demo seçeneğiyle açılınca imleç gizlenir ve demo videosu için MovingAI senaryosu kendiliğinden oynatılır.
 //
 // Python'da y aşağı doğru artar, Unity'de yukarı. Bu yüzden y eksi ile çevrilir.
 public class ReplayView : MonoBehaviour
@@ -76,6 +79,7 @@ public class ReplayView : MonoBehaviour
         panes[0].policy = 0;                          // solda en basit yöntem
         panes[1].policy = index.policies.Length - 1;  // sağda en gelişmiş yöntem
         ShowScenario(0);
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-demo") >= 0) StartCoroutine(Demo());
     }
 
     ReplayRun Load(int policy)
@@ -103,6 +107,80 @@ public class ReplayView : MonoBehaviour
         policy = (policy + index.policies.Length) % index.policies.Length;
         panes[pane].Show(Load(policy), policy);
         Redraw();
+    }
+
+    // Demo videosunun akışı. Bütün adımlar kayıttaki adım numarasına bağlıdır, süre makineden bağımsızdır.
+    IEnumerator Demo()
+    {
+        Cursor.visible = false;
+        ShowScenario(System.Array.FindIndex(index.scenarios, s => s.id == "big"));
+        Vector2 home = viewCenter;
+        yield return new WaitForSeconds(12f);           // tam ekrana geçiş ve sistem bildirimi biter
+
+        speed = 2f; playing = true;
+        yield return new WaitUntil(() => Step >= 280);
+        speed = 1f;
+        yield return new WaitUntil(() => Step >= 340);
+
+        // sağda ürün taşıyan bir robot, solda ona en yakın robot seçilir, görünüm oraya yaklaşır
+        playing = false;
+        var fr = panes[1].run.frames[Step];
+        int pick = 0;
+        for (int r = 0; r < fr.phase.Length; r++) if (fr.phase[r] == 2 && fr.blocked[r] == 0) { pick = r; break; }
+        panes[1].selected = pick;
+        panes[0].selected = Nearest(panes[0].run.frames[Step], fr.xs[pick], fr.ys[pick]);
+        Redraw();
+        float near = fitSize / 3.5f;
+        yield return Zoom(() => Follow(pick, near), near, 1.5f);
+        yield return new WaitForSeconds(6f);
+
+        playing = true;                                 // kamera robotu izler
+        for (float t = 0f; t < 14f; t += Time.deltaTime)
+        {
+            viewCenter = Vector2.Lerp(viewCenter, Follow(pick, near), Time.deltaTime * 3f);
+            ApplyView();
+            yield return null;
+        }
+        foreach (var p in panes) p.selected = -1;
+        yield return Zoom(() => home, fitSize, 1.5f);
+
+        showHeat = true; Redraw();
+        yield return new WaitUntil(() => Step >= 700);
+        speed = 2f;
+        yield return new WaitUntil(() => Step >= 980);
+        showHeat = false; Redraw();
+    }
+
+    // Robot görünümün sağ yarısında kalır, sol üstteki robot kartının altında kalmasın.
+    Vector2 Follow(int r, float size)
+    {
+        var fr = panes[1].run.frames[Step];
+        return new Vector2(fr.xs[r] - 0.35f * size * panes[1].cam.aspect, -fr.ys[r]);
+    }
+
+    static int Nearest(ReplayFrame fr, int x, int y)
+    {
+        int best = 0;
+        for (int r = 1; r < fr.xs.Length; r++)
+            if (Mathf.Abs(fr.xs[r] - x) + Mathf.Abs(fr.ys[r] - y) < Mathf.Abs(fr.xs[best] - x) + Mathf.Abs(fr.ys[best] - y)) best = r;
+        return best;
+    }
+
+    IEnumerator Zoom(System.Func<Vector2> center, float size, float seconds)
+    {
+        Vector2 c0 = viewCenter;
+        float s0 = viewSize;
+        for (float t = 0f; t < seconds; t += Time.deltaTime)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+            viewSize = Mathf.Lerp(s0, size, k);
+            viewCenter = Vector2.Lerp(c0, center(), k);
+            ApplyView();
+            yield return null;
+        }
+        viewSize = size;
+        viewCenter = center();
+        ApplyView();
     }
 
     // kamera
@@ -345,7 +423,7 @@ public class ReplayView : MonoBehaviour
         GUI.Box(new Rect(x, TopBar, half, PaneHeader), GUIContent.none, bar);
         if (GUI.Button(new Rect(x + 10, TopBar + 6, 30, 28), "◀", button)) SetPolicy(i, p - 1);
         GUI.Label(new Rect(x + 50, TopBar + 9, half - 260, 26),
-            $"<color=#{Hex(PolicyColors[p % PolicyColors.Length])}>●</color> <b>{index.policies[p].id}</b>  {index.policies[p].name}", title);
+            $"<color=#{Hex(PolicyColors[p % PolicyColors.Length])}>●</color> <b>{index.policies[p].label}</b>  {index.policies[p].name}", title);
         if (s.stuck[step] > 0)
             GUI.Label(new Rect(x + half - 200, TopBar + 11, 150, 24), $"<color=#ff6b6b>{s.stuck[step]} robot ilerleyemiyor</color>", small);
         if (GUI.Button(new Rect(x + half - 40, TopBar + 6, 30, 28), "▶", button)) SetPolicy(i, p + 1);
@@ -625,7 +703,7 @@ public class ReplayView : MonoBehaviour
             float cx = x0;
             bool shown = panes[0].policy == p || panes[1].policy == p;
             GUI.Label(new Rect(cx, y, widths[0], 24),
-                $"<color=#{Hex(PolicyColors[p % PolicyColors.Length])}>●</color> {(shown ? "<b>" : "")}{pol.id} {pol.name}{(shown ? "</b>" : "")}", text);
+                $"<color=#{Hex(PolicyColors[p % PolicyColors.Length])}>●</color> {(shown ? "<b>" : "")}{pol.label} {pol.name}{(shown ? "</b>" : "")}", text);
             cx += widths[0];
             for (int c = 0; c < 6; c++)
             {
@@ -664,7 +742,7 @@ public class ReplayView : MonoBehaviour
         GUILayout.Space(8);
         foreach (var p in index.policies)
         {
-            GUILayout.Label($"<b>{p.id} · {p.name}</b>  {p.about}", text);
+            GUILayout.Label($"<b>{p.label} · {p.name}</b>  {p.about}", text);
             GUILayout.Space(3);
         }
         GUILayout.Space(10);
