@@ -152,10 +152,33 @@ gösteren heatmap'i açar.
 
 ## Game AI Connection
 
-Strateji oyunlarında birimler genelde Local Repair A* ile hareket ettirilir. Silver (2005), bu yöntemin
-dar geçitli ve kalabalık haritalarda birimleri tıkadığını göstermiş ve çözüm olarak WHCA*'ı önermiştir.
-Bu projede aynı yöntem depo robotlarına uygulandı. Oyundaki birimlerin yerini robotlar, oyun haritasının
-yerini depo aldı.
+Projede kullanılan yöntemlerin oyunlardaki rolü ve bu projedeki rolü aşağıda eşleştirilmiştir.
+
+Oyunlarda çok sayıda birim aynı haritada hareket eder ve dar geçitlerden aynı anda geçmeye çalışır. Silver
+(2005), Local Repair A*'ı video oyunu endüstrisinin standart yöntemi olarak anar. Aynı çalışmaya göre dar
+geçitli ve kalabalık haritalarda bu yöntem darboğaz, kilitlenme ve birimlerin aynı hareketleri tekrar
+etmesine yol açar. Silver bu sorun için WHCA*'ı önermiştir. Bu projede oyundaki birimlerin yerini robotlar,
+oyun haritasının yerini depo aldı. Oyunlardaki standart yöntem olan Local Repair A* baseline olarak
+kullanıldı. WHCA* ise robotların birbirinin rotasını rezervasyon tablosundan görerek planlanmasını sağladı.
+Depoda da oyunlardakine benzer bir sonuç görüldü. Bağımsız A* yoğun durumlarda kilitlendi, WHCA* kullanan
+yöntemlerde kalıcı kilitlenme görülmedi.
+
+Strateji oyunlarında hangi birimin hangi işe gideceğine sürekli karar verilir. Bu projede siparişlerin
+robotlara dağıtılması aynı türden bir karardır. Açık artırmada her robot işi ne kadar sürede yapabileceğini
+teklif olarak verir ve en düşük teklifi veren robot işi alır. Bir robot arızalandığında henüz başlamadığı iş
+yeniden açık artırmaya çıkar ve başka bir robota geçer. Oyunda bir birim kaybedildiğinde görevinin başka bir
+birime verilmesi bu durumun karşılığıdır.
+
+Projedeki öğrenen bileşenler de oyunlardaki öğrenen ajanlar gibi çalışır. Ajan ortamın durumunu gözler, bir
+eylem seçer ve seçtiği eylem simülasyonun durumunu değiştirir. Masa seçimini yapan model eğitim sırasında
+verdiği her kararın sonucunu (teslim süresini) kaydetmiş ve bu kayıtlarla yeniden eğitilmiştir. Planlama sırasının ağırlıkları
+çapraz entropi yöntemiyle bulundu. Szita ve Lőrincz (2006), bu yöntemin gürültülü bir sürümüyle Tetris
+oynamayı öğrenmiştir.
+
+Oyunlarda bu yöntemlerin amacı birimlerin takılmadan ve akıcı hareket etmesidir. Depoda ise aynı yöntemler
+aynı robot sayısıyla daha fazla siparişin teslim edilmesini sağlar. 30 robotlu orta raf yoğunluklu depoda,
+sipariş geliş hızı adım başına 0,5 ve üstündeyken, WHCA* ile 100 adımda yaklaşık 50 sipariş teslim edildi.
+Bağımsız A* ile bu sayı 15 ile 19 arasında kaldı (`results/final_summary.csv`).
 
 ## Assetler
 
