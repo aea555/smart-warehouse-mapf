@@ -50,7 +50,7 @@ public class ReplayView : MonoBehaviour
     int dragPane = -1;
     Vector2 pressPos, lastMouse;
 
-    GUIStyle bar, title, text, small, smallRight, big, kpi, button, card, overlay, label, cell, cellBest, center;
+    GUIStyle bar, title, text, small, smallRight, big, kpi, button, card, overlay, label, cell, cellBest, center, stationTag;
     Texture2D track, warmTex, eventTex;
 
     bool Overlay => menuOpen || helpOpen || summaryOpen;
@@ -121,7 +121,8 @@ public class ReplayView : MonoBehaviour
         Layout();
         var run = panes[0].run;
         float aspect = panes[0].cam.aspect;
-        fitSize = Mathf.Max((run.height + 1f) / 2f, (run.width + 1f) / (2f * aspect));
+        // kenarlarda iki hücre boşluk kalır, duvardaki masaların numarası kesilmez
+        fitSize = Mathf.Max((run.height + 4f) / 2f, (run.width + 4f) / (2f * aspect));
         viewSize = fitSize;
         viewCenter = new Vector2((run.width - 1) / 2f, -(run.height - 1) / 2f);
         ApplyView();
@@ -280,6 +281,7 @@ public class ReplayView : MonoBehaviour
         cell = new GUIStyle(text) { alignment = TextAnchor.MiddleRight, wordWrap = false };
         cellBest = new GUIStyle(cell) { fontStyle = FontStyle.Bold, normal = { textColor = new Color(0.45f, 0.90f, 0.55f) } };
         center = new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = 12 };
+        stationTag = new GUIStyle(center) { normal = { background = Solid(ReplayPane.Station), textColor = Color.white } };
         track = Solid(new Color(0.22f, 0.24f, 0.28f));
         warmTex = Solid(new Color(0.95f, 0.79f, 0.30f, 0.45f));
         eventTex = Solid(new Color(0.85f, 0.18f, 0.22f, 0.6f));
@@ -356,7 +358,7 @@ public class ReplayView : MonoBehaviour
         if (step < Info.warmup)
         {
             GUI.Label(new Rect(x + 20, y + 22, half - 40, 30),
-                $"Isınma süresi. Ölçüm {Info.warmup}. adımda başlar, sayılar o zaman görünür.", text);
+                $"Isınma süresi. Ölçüm {Info.warmup}. adımda başlar.", text);
         }
         else
         {
@@ -394,8 +396,8 @@ public class ReplayView : MonoBehaviour
             Vector3 world = new Vector3(sx + pane.offset, -d.y, 0f);
             Vector3 sp = pane.cam.WorldToScreenPoint(world);
             if (!view.Contains(sp)) continue;
-            var r = new Rect(sp.x / uiScale - 10, (Screen.height - sp.y) / uiScale - 10, 20, 20);
-            GUI.Label(r, (k + 1).ToString(), center);
+            var r = new Rect(sp.x / uiScale - 9, (Screen.height - sp.y) / uiScale - 9, 18, 18);
+            GUI.Label(r, (k + 1).ToString(), stationTag);   // küçük haritada da görünsün diye dolu kutu
         }
     }
 
@@ -442,10 +444,10 @@ public class ReplayView : MonoBehaviour
             (Row("hedef", target), text),
             (Row("görev", task), text),
             (Row("eylem", action), text),
-            ("<b>Kararların gerekçesi</b>", small),
+            ("<b>Karar bilgisi</b>", small),
         };
         if (fr.next[r] >= 0) lines.Insert(4, (Row("sıradaki iş", $"sipariş #{fr.next[r]}"), text));
-        foreach (var why in Reasons(pane, fr, r, phase)) lines.Add(("• " + why, small));
+        foreach (var why in Reasons(pane, fr, r, phase)) lines.Add((why, small));
 
         float inner = CardWidth - card.padding.horizontal;
         float height = card.padding.vertical;
@@ -469,42 +471,39 @@ public class ReplayView : MonoBehaviour
         if (fr.order[r] >= 0)
         {
             if (run.assignment == "auction" && fr.bid[r] >= 0)
-                yield return $"Siparişi açık artırmada {fr.bid[r]} adımlık teklifle kazandı. Teklif, elindeki işi bitirme süresi ile rafa olan mesafenin toplamıdır.";
+                yield return Row("atama", $"açık artırma, teklif {fr.bid[r]} adım");
             else if (run.assignment == "auction")
-                yield return "Siparişi açık artırmada kazandı.";
+                yield return Row("atama", "açık artırma");
             else
-                yield return "Sipariş, gelişinde en yakın boştaki robot bu olduğu için ona verildi.";
+                yield return Row("atama", "en yakın boş robot");
 
             var note = pane.Note(fr.order[r]);
             if (run.stationMode == "order")
-                yield return "Masa, siparişle birlikte rastgele belirlendi.";
+                yield return Row("masa", "siparişle rastgele belirlendi");
             else if (phase == 1 || note == null)
-                yield return "Masa, ürün raftan alınınca seçilecek.";
+                yield return Row("masa", "ürün alınınca seçilecek");
             else if (note.scores == null || note.scores.Length == 0)
-                yield return $"Masa {note.chosen + 1} seçildi.";
+                yield return Row("masa", $"masa {note.chosen + 1}");
+            else if (run.stationMode == "rule")
+                yield return Row("masa puanı", $"{Scores(note)}   (mesafe + {run.alpha:0.#} × önündeki robot)");
             else
-            {
-                string scores = Scores(note);
-                yield return run.stationMode == "rule"
-                    ? $"Masaların puanı sırasıyla {scores}. Puan, masaya olan mesafe ile önündeki robot sayısının {run.alpha:0.#} katının toplamıdır. En küçük puanlı masa {note.chosen + 1} seçildi."
-                    : $"Model, masalar için sırasıyla {scores} adımlık teslim süresi tahmin etti. En kısa süreli masa {note.chosen + 1} seçildi.";
-            }
+                yield return Row("tahmini süre", $"{Scores(note)} adım");
         }
 
         int rank = fr.rank[r];
         switch (run.priorityMode)
         {
             case "none":
-                yield return "Bağımsız A*'ta planlama sırası yoktur, robot yolunu diğerlerine bakmadan bulur.";
+                yield return Row("planlama sırası", "yok, yol tek başına bulunur");
                 break;
             case "random" when rank >= 0:
-                yield return $"Son toplu planlamada {run.robots} robot içinde {rank + 1}. sırada planlandı. Sıra rastgele belirlenir.";
+                yield return Row("planlama sırası", $"{rank + 1} / {run.robots}, rastgele");
                 break;
             case "rule" when rank >= 0:
-                yield return $"Son toplu planlamada {run.robots} robot içinde {rank + 1}. sırada planlandı. Ürün taşıyan robotlar önce planlanır.";
+                yield return Row("planlama sırası", $"{rank + 1} / {run.robots}, ürün taşıyan önce");
                 break;
             case "learned" when rank >= 0:
-                yield return $"Son toplu planlamada {run.robots} robot içinde {rank + 1}. sırada planlandı. Sıra, öğrenilmiş ağırlıklarla hesaplanan puana göre belirlenir.";
+                yield return Row("planlama sırası", $"{rank + 1} / {run.robots}, öğrenilmiş puan");
                 break;
         }
     }
@@ -546,17 +545,21 @@ public class ReplayView : MonoBehaviour
         if (heat != showHeat) { showHeat = heat; Redraw(); }
     }
 
-    // Ekranı karartır. Kartın dışına tıklanırsa true döner.
-    bool Dim(float w, float h)
+    // Ekranı karartır. Kartın dışına tıklanırsa true döner. Kartın içindeki tıklamalar kartın butonlarına kalır.
+    bool Dim(float w, float h, Rect cardRect)
     {
         GUI.DrawTexture(new Rect(0, 0, w, h), overlay.normal.background);
-        return GUI.Button(new Rect(0, 0, w, h), GUIContent.none, GUIStyle.none);
+        var e = Event.current;
+        if (e.type != EventType.MouseDown || cardRect.Contains(e.mousePosition)) return false;
+        e.Use();
+        return true;
     }
 
     void DrawMenu(float w, float h)
     {
-        if (Dim(w, h)) { menuOpen = false; return; }
-        GUILayout.BeginArea(new Rect(14, TopBar, 520, 62 * index.scenarios.Length + 20), card);
+        var area = new Rect(14, TopBar, 520, 62 * index.scenarios.Length + 20);
+        if (Dim(w, h, area)) { menuOpen = false; return; }
+        GUILayout.BeginArea(area, card);
         for (int s = 0; s < index.scenarios.Length; s++)
         {
             var sc = index.scenarios[s];
@@ -572,10 +575,10 @@ public class ReplayView : MonoBehaviour
     // Koşu sonu özeti. Bütün yöntemlerin son adımdaki değerleri yan yana verilir, sütunun en iyi değeri yeşil yazılır.
     void DrawSummary(float w, float h)
     {
-        if (Dim(w, h)) { summaryOpen = false; return; }
         int n = index.policies.Length;
         float cw = 920, ch = 196 + 30 * n;
         var area = new Rect((w - cw) / 2f, (h - ch) / 2f, cw, ch);
+        if (Dim(w, h, area)) { summaryOpen = false; return; }
         GUI.Box(area, GUIContent.none, card);
         float x0 = area.x + 20, y = area.y + 16;
 
@@ -651,11 +654,12 @@ public class ReplayView : MonoBehaviour
 
     void DrawHelp(float w, float h)
     {
-        if (Dim(w, h)) { helpOpen = false; return; }
-        GUILayout.BeginArea(new Rect(w / 2 - 350, 70, 700, 470), card);
-        GUILayout.Label("Ne görüyorum?", title);
+        var area = new Rect(w / 2 - 350, 70, 700, 470);
+        if (Dim(w, h, area)) { helpOpen = false; return; }
+        GUILayout.BeginArea(area, card);
+        GUILayout.Label("Yardım", title);
         GUILayout.Space(6);
-        GUILayout.Label("İki harita aynı siparişleri farklı yöntemlerle karşılar. Haritaların üstündeki oklarla yöntem değişir. " +
+        GUILayout.Label("İki harita aynı siparişleri iki farklı yöntemle oynatır. Yöntem, haritaların üstündeki oklarla değiştirilir. " +
                         "Senaryo sol üstteki menüden seçilir. Senaryolar configs/export_replay.yaml dosyasında tanımlıdır.", text);
         GUILayout.Space(8);
         foreach (var p in index.policies)

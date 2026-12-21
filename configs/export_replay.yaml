@@ -7,19 +7,19 @@ horizon: 1000      # ısınmadan sonraki adım sayısı
 policies:
   - id: P0
     name: Bağımsız A*
-    about: Her robot kendi yolunu planlar, çarpışma olunca yerel olarak onarır (Local Repair A*).
+    about: Her robot yolunu A* ile tek başına planlar. Tıkanınca Local Repair ile yeniden planlar.
   - id: P1
     name: WHCA*
-    about: Robotlar sırayla, rezervasyon tablosuna bakarak 16 adımlık pencerede birlikte planlanır.
+    about: Robotlar rezervasyon tablosuyla sırayla planlanır. Pencere 16 adım, yeniden planlama 8 adımda bir.
   - id: P2
     name: + açık artırma
-    about: WHCA* + siparişler en ucuz teklifi veren robota dağıtılır, olayda yeniden planlanır.
+    about: P1'e açık artırmalı görev atama ve olay anında yeniden planlama eklenir.
   - id: P3-rule
     name: + kural tabanlı
-    about: P2 + masa sıraya göre seçilir, ürün taşıyan robot önce planlanır.
+    about: P2'ye kural tabanlı masa seçimi ve planlama sırası eklenir.
   - id: P3
     name: + öğrenen modeller
-    about: P2 + paketleme masasını ve planlama sırasını öğrenilmiş modeller seçer.
+    about: P2'ye öğrenen masa seçimi ve planlama sırası eklenir.
 
 # layout: low, medium, high (raf yoğunluğu) ya da movingai (benchmark haritası)
 # rate: adım başına gelen sipariş
@@ -27,7 +27,7 @@ policies:
 scenarios:
   - id: low
     title: Düşük yük
-    about: 10 robot, az sipariş. Bütün yöntemler talebe yetişir.
+    about: Orta raf yoğunluğu, 10 robot, adım başına 0,15 sipariş.
     layout: medium
     robots: 10
     rate: 0.15
@@ -35,7 +35,7 @@ scenarios:
     events: []
   - id: normal
     title: Orta yük
-    about: 30 robot, orta yük. WHCA* kullanan yöntemler talebe yetişir, bağımsız A* yetişemez.
+    about: Orta raf yoğunluğu, 30 robot, adım başına 0,45 sipariş.
     layout: medium
     robots: 30
     rate: 0.45
@@ -43,7 +43,7 @@ scenarios:
     events: []
   - id: busy
     title: Yüksek yük
-    about: 30 robot, kapasitenin üstünde sipariş. Fark burada açılır.
+    about: Orta raf yoğunluğu, 30 robot, adım başına 0,8 sipariş.
     layout: medium
     robots: 30
     rate: 0.8
@@ -51,7 +51,7 @@ scenarios:
     events: []
   - id: block
     title: Koridor kapandı
-    about: 500. adımda orta koridorun 12 hücresi 300 adımlığına kapanır.
+    about: 30 robot, adım başına 0,6 sipariş. 500. adımda orta koridorun 12 hücresi 300 adım kapanır.
     layout: medium
     robots: 30
     rate: 0.6
@@ -60,7 +60,7 @@ scenarios:
       - {kind: block, start: 500, duration: 300, cells: {row: 10, x_from: 14, x_to: 25}}
   - id: fail
     title: Robot arızası
-    about: 500. adımda 5 robot 300 adımlığına yerinde arızalanır.
+    about: 30 robot, adım başına 0,6 sipariş. 500. adımda 5 robot 300 adım arızalanır.
     layout: medium
     robots: 30
     rate: 0.6
@@ -69,7 +69,7 @@ scenarios:
       - {kind: fail, start: 500, duration: 300, count: 5}
   - id: big
     title: Büyük depo (MovingAI)
-    about: Benchmark haritası warehouse-10-20-10-2-1, 100 robot. Modeller burada eğitilmedi.
+    about: MovingAI warehouse-10-20-10-2-1 haritası, 100 robot, adım başına 0,8 sipariş.
     layout: movingai
     robots: 100
     rate: 0.8
